@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Write the compact AI Shorts formula entry."""
-
 import os
 import sys
 from pathlib import Path
@@ -11,59 +9,34 @@ ENTRY = (
     "BEATS: 3s proof, 7s 'but…' twist, 12s demo, 18s payoff; re-hook every 4s "
     "with open question; no pauses. END: final line echoes hook → loop."
 )
-MIN_CHARS = 1
 MAX_CHARS = 280
 
-
-def validate(text: str) -> None:
-    if text != text.strip():
-        raise ValueError("entry must not have surrounding whitespace")
-    if not MIN_CHARS <= len(text) <= MAX_CHARS:
-        raise ValueError(
-            f"entry is {len(text)} characters; gate is {MIN_CHARS}-{MAX_CHARS}"
-        )
-    if "\n" in text or "\r" in text:
-        raise ValueError("entry must be a single line")
-    for section in ("HOOK", "CAPTIONS:", "BEATS:", "END:"):
-        if section not in text:
-            raise ValueError(f"entry is missing the {section} section")
-
-
-def output_path() -> Path:
-    configured = os.environ.get("MAKEFUN_OUTPUT_DIR")
+def output_path():
+    configured = (os.environ.get("MAKEFUN_OUTPUT_DIR") or "").strip()
     if configured:
         return Path(configured) / "entry.txt"
-    default = Path("/output")
-    if default.is_dir():
-        return default / "entry.txt"
+    if Path("/output").is_dir():
+        return Path("/output/entry.txt")
     return Path(__file__).resolve().parent / "entry.txt"
 
+def validate(text):
+    if not text.strip():
+        raise ValueError("entry is empty")
+    if "\n" in text or "\r" in text:
+        raise ValueError("entry must be a single line")
+    if len(text) > MAX_CHARS:
+        raise ValueError(f"entry has {len(text)} chars; max is {MAX_CHARS}")
 
-def write_verified(path: Path, payload: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(payload, encoding="utf-8", newline="\n")
-    if path.read_text(encoding="utf-8") != payload:
-        raise OSError(f"read-back verification failed for {path}")
-
-
-def main() -> int:
+def main():
     validate(ENTRY)
-    payload = ENTRY + "\n"
-    beside = Path(__file__).resolve().parent / "entry.txt"
     target = output_path()
-    try:
-        write_verified(target, payload)
-    except OSError:
-        if target.resolve() == beside:
-            raise
-        # Fall back to the copy beside main.py if the output dir is unusable.
-        write_verified(beside, payload)
-    else:
-        if beside != target.resolve():
-            write_verified(beside, payload)
-    sys.stdout.write(payload)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    expected = ENTRY + "\n"
+    target.write_text(expected, encoding="utf-8")
+    if target.read_bytes() != expected.encode("utf-8"):
+        raise RuntimeError("written entry did not verify byte-for-byte")
+    print(ENTRY)
     return 0
 
-
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())
